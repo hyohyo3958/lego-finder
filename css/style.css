@@ -40,11 +40,11 @@ button, input { font: inherit; color: inherit; }
 .dock {
   position: sticky; bottom: 0; z-index: 5;
   padding: 12px 20px calc(var(--safe-bottom) + 14px);
-  background: linear-gradient(rgba(14,15,18,0), var(--bg) 30%);
+  background: var(--bg); border-top: 1px solid var(--line);
 }
 .dock-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dock-split .btn { font-size: 15px; padding: 0 8px; letter-spacing: 0; white-space: nowrap; }
-.dock-dark { background: #000; }
+.dock-dark { background: #000; border-top: 0; }
 
 /* ---------- ボタン ---------- */
 .btn {
@@ -55,6 +55,7 @@ button, input { font: inherit; color: inherit; }
 }
 .btn:active { transform: scale(.98); }
 .btn:disabled { opacity: .35; }
+.btn-block { width: 100%; margin-top: 12px; font-size: 15px; min-height: 50px; }
 .btn-xl { width: 100%; min-height: 62px; font-size: 18px; }
 .btn-primary { background: linear-gradient(180deg, var(--gold-strong), var(--gold)); color: #1A1407; box-shadow: 0 8px 24px rgba(217, 178, 106, .22); }
 .btn-ghost { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: var(--text); }

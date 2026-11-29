@@ -252,12 +252,36 @@
     });
   }
 
+  // 元の写真（枠なし）を保存。iPhoneでは共有シートから「画像を保存」を選ぶ
+  function savePhoto() {
+    if (!state.photo) return;
+    state.photo.toBlob(async (blob) => {
+      if (!blob) return;
+      const name = 'lego-finder-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.jpg';
+      const file = new File([blob], name, { type: 'image/jpeg' });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // ユーザーがキャンセル
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }, 'image/jpeg', 0.92);
+  }
+
   // ---------- 起動 ----------
   function init() {
     loadSelection();
     buildSelect();
     buildCamera();
     $('toggle-hold').addEventListener('change', drawResult);
+    $('btn-save-photo').addEventListener('click', savePhoto);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) window.LF_CAMERA.stop();
       else if ($('screen-camera').classList.contains('is-active') && !state.photo) enterCamera();
