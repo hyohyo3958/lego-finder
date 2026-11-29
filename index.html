@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E0F12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LEGO FINDER">
+  <meta name="description" content="レゴパーツの箱から、探したいパーツをiPhoneのカメラで見つけるアプリ">
+  <title>LEGO FINDER</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- 画面1：ホーム -->
+  <section id="screen-home" class="screen is-active" aria-label="ホーム">
+    <div class="home">
+      <div class="brand">
+        <div class="brand-dots" aria-hidden="true">
+          <span style="--c:#C91A09"></span><span style="--c:#F2CD37"></span><span style="--c:#0055BF"></span><span style="--c:#237841"></span>
+        </div>
+        <h1 class="brand-title">LEGO<span>FINDER</span></h1>
+        <p class="brand-sub">パーツの山から、目当ての1個を。</p>
+      </div>
+
+      <button class="btn btn-primary btn-xl" data-go="select">パーツを探す</button>
+
+      <ol class="howto">
+        <li><b>1</b><span>探したい形と色を選ぶ</span></li>
+        <li><b>2</b><span>トレーを真上から撮る</span></li>
+        <li><b>3</b><span>見つかったパーツを枠で表示</span></li>
+      </ol>
+
+      <p class="fine">写真はこのiPhoneの中だけで処理し、外部へ送信しません。</p>
+    </div>
+  </section>
+
+  <!-- 画面2：パーツ選択 -->
+  <section id="screen-select" class="screen" aria-label="パーツ選択">
+    <header class="bar">
+      <button class="bar-back" data-go="home" aria-label="戻る">‹</button>
+      <h2>パーツを選ぶ</h2>
+      <span class="bar-space"></span>
+    </header>
+    <div class="scroll">
+      <div class="preview-card">
+        <div id="selected-icon" class="preview-icon"></div>
+        <div>
+          <p class="label">選択中</p>
+          <p id="selected-name" class="preview-name">—</p>
+        </div>
+      </div>
+
+      <h3 class="section-title">形状</h3>
+      <div id="shape-list" class="shape-grid" role="radiogroup" aria-label="形状"></div>
+
+      <h3 class="section-title">色</h3>
+      <div id="color-list" class="color-grid" role="radiogroup" aria-label="色"></div>
+    </div>
+    <footer class="dock">
+      <button id="btn-to-camera" class="btn btn-primary btn-xl" disabled>撮影へ進む</button>
+    </footer>
+  </section>
+
+  <!-- 画面3：撮影 -->
+  <section id="screen-camera" class="screen screen-dark" aria-label="撮影">
+    <header class="bar bar-overlay">
+      <button class="bar-back" data-go="select" aria-label="戻る">‹</button>
+      <h2 id="camera-target">撮影</h2>
+      <span class="bar-space"></span>
+    </header>
+
+    <div class="viewer">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="preview" class="is-hidden"></canvas>
+      <div id="guide" class="guide" aria-hidden="true">
+        <div class="guide-frame"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div id="camera-message" class="camera-message is-hidden"></div>
+    </div>
+
+    <div id="tips" class="tips">
+      <span>トレー全体を枠に</span><span>真上から</span><span>明るい場所</span><span>重ねない</span><span>影・反射を減らす</span>
+    </div>
+
+    <footer class="dock dock-dark">
+      <!-- 撮影前 -->
+      <div id="controls-live" class="controls">
+        <label class="btn btn-ghost btn-file">
+          写真を選ぶ
+          <input id="file-input" type="file" accept="image/*">
+        </label>
+        <button id="btn-shutter" class="shutter" aria-label="撮影"></button>
+        <label class="btn btn-ghost btn-file">
+          標準カメラ
+          <input id="file-capture" type="file" accept="image/*" capture="environment">
+        </label>
+      </div>
+      <!-- 撮影後 -->
+      <div id="controls-review" class="controls is-hidden">
+        <button id="btn-retake" class="btn btn-ghost">撮り直す</button>
+        <button id="btn-search" class="btn btn-primary">検索開始</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- 画面4：検出結果 -->
+  <section id="screen-result" class="screen" aria-label="検出結果">
+    <header class="bar">
+      <button class="bar-back" data-go="camera" aria-label="戻る">‹</button>
+      <h2>検出結果</h2>
+      <span class="bar-space"></span>
+    </header>
+    <div class="scroll">
+      <div class="result-head">
+        <div id="result-icon" class="result-icon"></div>
+        <div class="result-count">
+          <p id="result-target" class="label"></p>
+          <p><span id="result-number" class="big-number">0</span><span class="unit">個 見つかりました</span></p>
+          <p id="result-hold" class="hold-line"></p>
+        </div>
+      </div>
+
+      <div id="result-empty" class="result-empty is-hidden">見つかりませんでした</div>
+      <div class="result-image">
+        <canvas id="result-canvas"></canvas>
+      </div>
+
+      <div class="toggle-row">
+        <label class="switch">
+          <input id="toggle-hold" type="checkbox">
+          <span class="switch-ui"></span>
+          <span>判定保留の候補も表示する（点線）</span>
+        </label>
+      </div>
+
+      <div class="notes">
+        <p class="label">検出方法：<span id="result-engine"></span></p>
+        <ul id="result-notes"></ul>
+        <p class="fine">数字は判定の確からしさ（信頼度）です。これはAIではなく、色と形の特徴による簡易検出です。</p>
+      </div>
+    </div>
+    <footer class="dock dock-split">
+      <button class="btn btn-ghost" data-go="camera">もう一度撮影</button>
+      <button class="btn btn-primary" data-go="select">別のパーツを探す</button>
+    </footer>
+  </section>
+
+  <div id="busy" class="busy is-hidden" role="status" aria-live="polite">
+    <div class="spinner"></div><p>探しています…</p>
+  </div>
+
+  <script src="js/parts.js"></script>
+  <script src="js/detector.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
