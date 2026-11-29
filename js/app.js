@@ -6,7 +6,7 @@
   'use strict';
 
   const { SHAPES, COLORS, shapeIcon } = window.LF_PARTS;
-  const DETECT_MAX_SIDE = 800; // 検出処理に使う画像の長辺（速さと精度のバランス）
+  const DETECT_MAX_SIDE = 1200; // 検出処理に使う画像の長辺（速さと精度のバランス）
   const STORAGE_KEY = 'lf:lastSelection';
 
   const $ = (id) => document.getElementById(id);

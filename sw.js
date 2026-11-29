@@ -3,7 +3,7 @@
  * 常に最新版を先に取りに行き、通信できないときだけ保存済みの版を使います。
  * 写真はここでは一切扱いません。
  */
-const CACHE = 'lego-finder-v2';
+const CACHE = 'lego-finder-v3';
 const FILES = [
   './', './index.html', './css/style.css',
   './js/parts.js', './js/detector.js', './js/camera.js', './js/app.js',

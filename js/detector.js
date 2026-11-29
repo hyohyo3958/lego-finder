@@ -92,7 +92,7 @@
       comps.push({ n, sx, sy, sxx, syy, sxy, minX, minY, maxX, maxY });
       next++;
     }
-    return comps;
+    return { comps, labels };
   }
 
   // 主成分分析で「回転した長方形」として近似する
@@ -111,6 +111,48 @@
     const hl = length / 2, hw = width / 2;
     const corners = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([u, v]) => [mx + u * ca - v * sa, my + u * sa + v * ca]);
     return { cx: mx, cy: my, length, width, angle, corners, aspect: length / Math.max(width, 1e-6), fill: c.n / Math.max(length * width, 1) };
+  }
+
+  // 面積が最小になる向きの外接長方形を求めて、四角さを測る（円や欠けた形を見分けるため）
+  // 正方形は主成分の向きが定まらないので、0〜90°を5°刻みで試す
+  function measureExtents(cands, labels, w) {
+    const byLabel = new Map();
+    for (const c of cands) { c.px = []; byLabel.set(c.label, c); }
+    for (let p = 0; p < labels.length; p++) {
+      const l = labels[p];
+      if (!l) continue;
+      const c = byLabel.get(l);
+      if (c) c.px.push(p);
+    }
+    for (const c of cands) {
+      const r = c.rect;
+      const xs = new Float32Array(c.px.length), ys = new Float32Array(c.px.length);
+      c.px.forEach((p, i) => { xs[i] = p % w - r.cx; ys[i] = (p - (p % w)) / w - r.cy; });
+      let best = null;
+      const angles = [r.angle];
+      for (let d = 0; d < 90; d += 5) angles.push((d * Math.PI) / 180);
+      for (const ang of angles) {
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+        for (let i = 0; i < xs.length; i++) {
+          const u = xs[i] * ca + ys[i] * sa, v = -xs[i] * sa + ys[i] * ca;
+          if (u < uMin) uMin = u; if (u > uMax) uMax = u;
+          if (v < vMin) vMin = v; if (v > vMax) vMax = v;
+        }
+        const area = (uMax - uMin + 1) * (vMax - vMin + 1);
+        if (!best || area < best.area) best = { area, ang, ca, sa, uMin, uMax, vMin, vMax };
+      }
+      const { ang, ca, sa } = best;
+      const L = best.uMax - best.uMin + 1, W = best.vMax - best.vMin + 1;
+      const uc = (best.uMax + best.uMin) / 2, vc = (best.vMax + best.vMin) / 2;
+      const cx = r.cx + uc * ca - vc * sa, cy = r.cy + uc * sa + vc * ca;
+      r.cx = cx; r.cy = cy; r.angle = ang;
+      r.length = Math.max(L, W); r.width = Math.min(L, W);
+      r.aspect = r.length / Math.max(r.width, 1);
+      r.fill = c.n / best.area;
+      r.corners = [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]].map(([u, v]) => [cx + u * ca - v * sa, cy + u * sa + v * ca]);
+      c.px = null;
+    }
   }
 
   const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -134,16 +176,27 @@
     mask = repeat(repeat(mask, w, h, false, r), w, h, true, r);
 
     // 3. 連結成分 → 候補
-    const minArea = N * 0.0004;
+    const minArea = N * 0.0001;
     const maxArea = N * 0.15;
-    let tooBig = 0;
+    let tooBig = 0, smallCount = 0;
+    const minSide = Math.max(w, h) * 0.013; // これより細い候補は形を判定しない
     const items = [];
-    for (const c of components(mask, w, h)) {
-      if (c.n < minArea) continue;
-      if (c.n > maxArea) { tooBig++; continue; }
+    const { comps, labels } = components(mask, w, h);
+    const cands = [];
+    comps.forEach((c, i) => {
+      if (c.n < minArea) return;
+      if (c.n > maxArea) { tooBig++; return; }
+      c.label = i + 1;
+      c.rect = fitRect(c);
+      cands.push(c);
+    });
+    measureExtents(cands, labels, w);
+
+    for (const c of cands) {
       const touchesEdge = c.minX <= 1 || c.minY <= 1 || c.maxX >= w - 2 || c.maxY >= h - 2;
-      const rect = fitRect(c);
-      const rectScore = clamp01((rect.fill - 0.55) / 0.35); // 1に近いほど長方形らしい
+      const rect = c.rect;
+      // 長方形なら fill≈1、円なら≈0.79、欠けた形ならもっと小さい
+      const rectScore = clamp01((rect.fill - 0.80) / 0.12);
 
       let confidence, status, reason;
       if (shape.mode !== 'aspect') {
@@ -155,12 +208,19 @@
         const shapeScore = Math.exp(-(dev * dev) / (2 * 0.16 * 0.16));
         confidence = shapeScore * rectScore;
         if (touchesEdge) { confidence *= 0.5; }
-        if (confidence >= MATCH_THRESHOLD) {
+        const tooSmall = rect.width < minSide;
+        if (tooSmall) {
+          if (shapeScore < 0.3) continue;
+          status = 'hold';
+          confidence = Math.min(confidence, 0.4);
+          reason = '小さく写りすぎて形を判定できません';
+          smallCount++;
+        } else if (confidence >= MATCH_THRESHOLD) {
           status = 'match';
           reason = '色と縦横比が一致';
-        } else if (confidence >= HOLD_THRESHOLD || (rect.fill < 0.55 && shapeScore > 0.3)) {
+        } else if (confidence >= HOLD_THRESHOLD || (rect.fill >= 0.65 && shapeScore > 0.5)) {
           status = 'hold';
-          reason = rect.fill < 0.55 ? '形が崩れています（重なり・影の可能性）' : '縦横比が近いものの確信できません';
+          reason = rect.fill < 0.80 ? '四角形ではない可能性（丸い形・重なり・影）' : '縦横比が近いものの確信できません';
           if (touchesEdge) reason = '画像の端で切れています';
         } else {
           continue; // 明らかに形が違うものは除外
@@ -178,6 +238,7 @@
     if (shape.kind === 'brick' || shape.kind === 'plate') notes.push('真上からの写真では、ブロックとプレートの違い（高さ）は区別できません。');
     if (shape.id === 'brick2x4' || shape.id === 'plate2x4' || shape.id === 'plate1x2') notes.push('2×4と1×2は縦横比が同じため、大きさの違いはまだ判定していません。');
     if (tooBig > 0) notes.push(`「${color.name}」の大きな領域があり除外しました。トレーや背景が同じ色だと検出できません。`);
+    if (smallCount > 0) notes.push(`小さく写りすぎて形を判定できない候補が${smallCount}個ありました。トレーに近づいて撮ると判定できるようになります。`);
     if (colorPixels < N * 0.0005) notes.push(`写真の中に「${color.name}」の色がほとんど見つかりませんでした。`);
 
     return { engine: 'simple-color-shape', engineLabel: '簡易検出（色＋形）', items, matchCount, holdCount, notes, width: w, height: h };

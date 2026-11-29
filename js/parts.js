@@ -19,7 +19,7 @@
 
   // 色の判定条件（HSV色空間）。h: 0〜360, s/v: 0〜1
   const COLORS = [
-    { id: 'red',    name: '赤', hex: '#C91A09', test: (h, s, v) => (h <= 8 || h >= 345) && s >= 0.55 && v >= 0.30 },
+    { id: 'red',    name: '赤', hex: '#C91A09', test: (h, s, v) => (h <= 6 || h >= 337) && s >= 0.50 && v >= 0.25 },
     { id: 'blue',   name: '青', hex: '#0055BF', test: (h, s, v) => h >= 195 && h <= 245 && s >= 0.40 && v >= 0.20 },
     { id: 'yellow', name: '黄', hex: '#F2CD37', test: (h, s, v) => h >= 40 && h <= 65 && s >= 0.45 && v >= 0.45 },
     { id: 'green',  name: '緑', hex: '#237841', test: (h, s, v) => h >= 85 && h <= 170 && s >= 0.35 && v >= 0.20 },
